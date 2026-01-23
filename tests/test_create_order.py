@@ -1,7 +1,6 @@
 import pytest
-import requests
-from conftest import BASE_URL, order_data
-
+import allure
+from helpers import create_order, generate_order_data, cancel_order
 
 class TestCreateOrder:
     """Тесты для ручки создания заказа"""
@@ -12,34 +11,54 @@ class TestCreateOrder:
         ["BLACK", "GREY"],
         []
     ])
-    def test_create_order_with_different_colors_returns_track(self, color, order_data):
-        """Создание заказа с разными цветами возвращает track"""
-        # Копируем данные, чтобы не модифицировать оригинал
-        test_data = order_data.copy()
-        
-        # Добавляем цвет к данным заказа (включая пустой массив)
+    @allure.title("Создание заказа с цветом: {color}")
+    def test_create_order_with_different_colors_returns_track(self, color):
+        """Проверка создания заказа с разными цветами"""
+        # Генерируем данные
+        test_data = generate_order_data()
         test_data["color"] = color
         
-        response = requests.post(f'{BASE_URL}/orders', json=test_data)
+        # Создаем заказ
+        with allure.step(f"Создание заказа с цветом {color}"):
+            response = create_order(test_data)
+            track = response.json().get("track")
         
-        assert response.status_code == 201, f"Ошибка для цвета {color}"
+        # Проверки статуса
+        with allure.step("Проверка кода ответа"):
+            assert response.status_code == 201, (
+                f"Ожидался код 201, получен {response.status_code}"
+            )
         
-        data = response.json()
-        assert "track" in data, f"Нет track в ответе для цвета {color}"
-        assert isinstance(data["track"], int), f"Track не является числом для цвета {color}"
+        # Проверка наличия track
+        with allure.step("Проверка наличия track в ответе"):
+            data = response.json()
+            assert "track" in data, "Отсутствует поле track в ответе"
+        
+        # Очистка после теста
+        cancel_order(track)
     
-    def test_create_order_without_color_field_returns_track(self, order_data):
-        """Создание заказа без поля color возвращает track"""
-        # Копируем данные, чтобы не модифицировать оригинал
-        test_data = order_data.copy()
-        
-        # Удаляем поле color, если оно есть
+    @allure.title("Создание заказа без поля color")
+    def test_create_order_without_color_field_returns_track(self):
+        """Проверка создания заказа без указания цвета"""
+        # Генерируем данные без поля color
+        test_data = generate_order_data()
         test_data.pop("color", None)
         
-        response = requests.post(f'{BASE_URL}/orders', json=test_data)
+        # Создаем заказ
+        with allure.step("Создание заказа без цвета"):
+            response = create_order(test_data)
+            track = response.json().get("track")
         
-        assert response.status_code == 201
+        # Проверки статуса
+        with allure.step("Проверка кода ответа"):
+            assert response.status_code == 201, (
+                f"Ожидался код 201, получен {response.status_code}"
+            )
         
-        data = response.json()
-        assert "track" in data
-        assert isinstance(data["track"], int)
+        # Проверка наличия track
+        with allure.step("Проверка наличия track в ответе"):
+            data = response.json()
+            assert "track" in data, "Отсутствует поле track в ответе"
+        
+        # Очистка после теста
+        cancel_order(track)

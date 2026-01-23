@@ -1,67 +1,41 @@
 import pytest
-import requests
-import random
-import string
-from datetime import datetime, timedelta
-
-BASE_URL = "https://qa-scooter.praktikum-services.ru/api/v1"
-
-
-# метод регистрации нового курьера возвращает список из логина и пароля
-# если регистрация не удалась, возвращает пустой список
-def register_new_courier_and_return_login_password():
-    # метод генерирует строку, состоящую только из букв нижнего регистра, в качестве параметра передаём длину строки
-    def generate_random_string(length):
-        letters = string.ascii_lowercase
-        random_string = ''.join(random.choice(letters) for i in range(length))
-        return random_string
-
-    # создаём список, чтобы метод мог его вернуть
-    login_pass = []
-
-    # генерируем логин, пароль и имя курьера
-    login = generate_random_string(10)
-    password = generate_random_string(10)
-    first_name = generate_random_string(10)
-
-    # собираем тело запроса
-    payload = {
-        "login": login,
-        "password": password,
-        "firstName": first_name
-    }
-
-    # отправляем запрос на регистрацию курьера и сохраняем ответ в переменную response
-    response = requests.post('https://qa-scooter.praktikum-services.ru/api/v1/courier', data=payload)
-
-    # если регистрация прошла успешно (код ответа 201), добавляем в список логин и пароль курьера
-    if response.status_code == 201:
-        login_pass.append(login)
-        login_pass.append(password)
-        login_pass.append(first_name)
-
-    # возвращаем список
-    return login_pass
+from helpers import (
+    generate_courier_data,
+    create_courier,
+    login_courier,
+    delete_courier,
+    generate_order_data,
+    create_order,
+    cancel_order
+)
 
 
-# Функция для генерации случайной строки, используемая в тестах
-def generate_random_string(length=10):
-    """Генерация случайной строки"""
-    letters = string.ascii_lowercase
-    return ''.join(random.choice(letters) for i in range(length))
+@pytest.fixture(scope="function")
+def create_and_delete_courier():
+    """Фикстура для создания и удаления курьера"""
+    courier_data = generate_courier_data()
+    response = create_courier(courier_data)
+    courier_id = login_courier(courier_data["login"], courier_data["password"]).json()["id"]
+    yield courier_data, courier_id
+    delete_courier(courier_id)
 
 
-# Фикстура для данных заказа (используется в test_create_order.py)
 @pytest.fixture
 def order_data():
-    """Фикстура для данных заказа"""
-    return {
-        "firstName": generate_random_string(8),
-        "lastName": generate_random_string(8),
-        "address": f"ул. {generate_random_string(6)}, д. {random.randint(1, 100)}",
-        "metroStation": str(random.randint(1, 10)),
-        "phone": f"+7{random.randint(9000000000, 9999999999)}",
-        "rentTime": random.randint(1, 7),
-        "deliveryDate": (datetime.now() + timedelta(days=random.randint(1, 30))).strftime("%Y-%m-%d"),
-        "comment": generate_random_string(20)
-    }
+    """Фикстура с тестовыми данными заказа"""
+    return generate_order_data()
+
+
+@pytest.fixture
+def create_and_cancel_order():
+    """Фикстура для создания и автоматической отмены заказа"""
+    # Создаем заказ ДО теста
+    order_data = generate_order_data()
+    response = create_order(order_data)
+    track = response.json()["track"]
+    
+    # Передаем данные в тест
+    yield order_data, track
+    
+    # Отменяем заказ ПОСЛЕ теста (даже если тест упал)
+    cancel_order(track)

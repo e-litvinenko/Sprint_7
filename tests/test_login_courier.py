@@ -1,76 +1,71 @@
 import pytest
-import requests
-from conftest import BASE_URL, generate_random_string, register_new_courier_and_return_login_password
+import allure
+from constants import BASE_URL, ENDPOINTS
+from helpers import generate_random_string, login_courier
 
-
+@allure.feature("Авторизация курьера")
 class TestLoginCourier:
     
-    def test_login_courier_with_valid_credentials_returns_id(self):
+    @allure.title("Успешная авторизация курьера с валидными данными")
+    def test_login_courier_with_valid_credentials_returns_id(self, create_and_delete_courier):
         """Курьер может авторизоваться, успешный запрос возвращает id"""
-        courier_data = register_new_courier_and_return_login_password()
+        courier_data, courier_id = create_and_delete_courier
         
-        response = requests.post(f'{BASE_URL}/courier/login', data={
-            "login": courier_data[0],
-            "password": courier_data[1]
-        })
+        with allure.step("Авторизуем курьера с валидными данными"):
+            response = login_courier(courier_data["login"], courier_data["password"])
         
-        assert response.status_code == 200, f"Ожидался код 200, получен {response.status_code}"
-        assert "id" in response.json(), f"В ответе должен быть id, получено {response.json()}"
-        
-        # Очистка
-        requests.delete(f'{BASE_URL}/courier/{response.json()["id"]}')
+        assert response.status_code == 200
+        assert "id" in response.json()
+        assert response.json()["id"] == courier_id
     
-    def test_login_courier_with_wrong_password_returns_error(self):
-        """Система вернёт ошибку, если неправильно указать логин или пароль"""
-        courier_data = register_new_courier_and_return_login_password()
+    @allure.title("Авторизация с неправильным паролем возвращает ошибку")
+    def test_login_courier_with_wrong_password_returns_error(self, create_and_delete_courier):
+        """Система вернёт ошибку, если неправильно указать пароль"""
+        courier_data, courier_id = create_and_delete_courier
         
-        response = requests.post(f'{BASE_URL}/courier/login', data={
-            "login": courier_data[0],
-            "password": "wrong_password"
-        })
+        with allure.step("Авторизуем курьера с неправильным паролем"):
+            response = login_courier(courier_data["login"], "wrong_password")
         
-        print(f"Фактический код ответа при неверном пароле: {response.status_code}")
-        assert response.status_code != 200, f"Ожидалась ошибка, получен код {response.status_code}"
-        
-        # Очистка
-        resp = requests.post(f'{BASE_URL}/courier/login', data={
-            "login": courier_data[0],
-            "password": courier_data[1]
-        })
-        if resp.status_code == 200:
-            requests.delete(f'{BASE_URL}/courier/{resp.json()["id"]}')
+        assert response.status_code == 404
+        assert response.json()["message"] == "Учетная запись не найдена"
     
-    @pytest.mark.parametrize("missing_field", ["login", "password"])
-    def test_login_courier_missing_field_returns_error(self, missing_field):
-        """Если какого-то поля нет, запрос возвращает ошибку"""
-        payload = {
-            "login": generate_random_string(10),
-            "password": generate_random_string(10)
-        }
-        del payload[missing_field]
+    @allure.title("Авторизация с неправильным логином возвращает ошибку")
+    def test_login_courier_with_wrong_login_returns_error(self, create_and_delete_courier):
+        """Система вернёт ошибку, если неправильно указать логин"""
+        courier_data, courier_id = create_and_delete_courier
         
-        # ДОБАВЛЯЕМ ТАЙМАУТ только для этого медленного теста
-        if missing_field == "password":
-            # Для запроса без пароля (самого медленного)
-            try:
-                response = requests.post(f'{BASE_URL}/courier/login', data=payload, timeout=10)
-            except requests.exceptions.Timeout:
-                # Если таймаут - считаем, что сервер вернул ошибку (не 200)
-                assert True, "Запрос превысил таймаут 10 секунд - сервер не ответил"
-                return
-        else:
-            # Для других запросов без таймаута
-            response = requests.post(f'{BASE_URL}/courier/login', data=payload)
+        with allure.step("Авторизуем курьера с неправильным логином"):
+            response = login_courier("wrong_login", courier_data["password"])
         
-        print(f"Фактический код ответа без поля {missing_field}: {response.status_code}")
-        assert response.status_code != 200, f"Ожидалась ошибка, получен код {response.status_code}"
+        assert response.status_code == 404
+        assert response.json()["message"] == "Учетная запись не найдена"
     
+    @allure.title("Авторизация без обязательного поля login")
+    def test_login_courier_without_login_returns_error(self):
+        """Если нет поля login, запрос возвращает ошибку"""
+        with allure.step("Отправляем запрос без поля login"):
+            response = login_courier("", "any_password")
+        
+        assert response.status_code == 400
+        assert response.json()["message"] == "Недостаточно данных для входа"
+    
+    @allure.title("Авторизация без обязательного поля password")
+    def test_login_courier_without_password_returns_error(self):
+        """Если нет поля password, запрос возвращает ошибку"""
+        with allure.step("Отправляем запрос без поля password"):
+            response = login_courier("any_login", "")
+        
+        assert response.status_code == 400
+        assert response.json()["message"] == "Недостаточно данных для входа"
+    
+    @allure.title("Авторизация под несуществующим пользователем")
     def test_login_courier_with_nonexistent_credentials_returns_error(self):
         """Если авторизоваться под несуществующим пользователем, запрос возвращает ошибку"""
-        response = requests.post(f'{BASE_URL}/courier/login', data={
-            "login": "nonexistent_" + generate_random_string(10),
-            "password": "any_password"
-        })
+        with allure.step("Авторизуемся под несуществующим пользователем"):
+            response = login_courier(
+                "nonexistent_" + generate_random_string(10),
+                "any_password"
+            )
         
-        print(f"Фактический код ответа для несуществующего пользователя: {response.status_code}")
-        assert response.status_code != 200, f"Ожидалась ошибка, получен код {response.status_code}"
+        assert response.status_code == 404
+        assert response.json()["message"] == "Учетная запись не найдена"
