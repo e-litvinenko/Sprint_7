@@ -1,35 +1,22 @@
 import pytest
-from helpers import (
-    generate_courier_data,
-    create_courier,
-    login_courier,
-    delete_courier,
-    generate_order_data,
-    create_order,
-    cancel_order
-)
+from helpers import DataGenerator, api_client
 
 
 @pytest.fixture(scope="function")
 def create_and_delete_courier():
-    courier_data = generate_courier_data()
-    response = create_courier(courier_data)
-    courier_id = login_courier(courier_data["login"], courier_data["password"]).json()["id"]
+    courier_data = DataGenerator.generate_courier_data()
+    response = api_client.create_courier(courier_data)
+    courier_id = api_client.login_courier(courier_data["login"], courier_data["password"]).json()["id"]
     yield courier_data, courier_id
-    delete_courier(courier_id)
-
-
-@pytest.fixture
-def order_data():
-    return generate_order_data()
+    api_client.delete_courier(courier_id)
 
 
 @pytest.fixture
 def create_and_cancel_order():
-    order_data = generate_order_data()
-    response = create_order(order_data)
+    order_data = DataGenerator.generate_order_data()
+    response = api_client.create_order(order_data)
     track = response.json()["track"]
     
     yield order_data, track
     
-    cancel_order(track)
+    api_client.cancel_order(track)

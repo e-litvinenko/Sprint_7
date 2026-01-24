@@ -1,6 +1,7 @@
 import pytest
 import allure
-from helpers import create_order, generate_order_data, cancel_order
+from helpers import DataGenerator, api_client
+
 
 class TestCreateOrder:
     
@@ -12,11 +13,11 @@ class TestCreateOrder:
     ])
     @allure.title("Создание заказа с цветом: {color}")
     def test_create_order_with_different_colors_returns_track(self, color):
-        test_data = generate_order_data()
+        test_data = DataGenerator.generate_order_data()
         test_data["color"] = color
         
         with allure.step(f"Создание заказа с цветом {color}"):
-            response = create_order(test_data)
+            response = api_client.create_order(test_data)
             track = response.json().get("track")
         
         with allure.step("Проверка кода ответа"):
@@ -28,15 +29,15 @@ class TestCreateOrder:
             data = response.json()
             assert "track" in data, "Отсутствует поле track в ответе"
         
-        cancel_order(track)
+        api_client.cancel_order(track)
     
     @allure.title("Создание заказа без поля color")
     def test_create_order_without_color_field_returns_track(self):
-        test_data = generate_order_data()
+        test_data = DataGenerator.generate_order_data()
         test_data.pop("color", None)
         
         with allure.step("Создание заказа без цвета"):
-            response = create_order(test_data)
+            response = api_client.create_order(test_data)
             track = response.json().get("track")
         
         with allure.step("Проверка кода ответа"):
@@ -48,4 +49,4 @@ class TestCreateOrder:
             data = response.json()
             assert "track" in data, "Отсутствует поле track в ответе"
         
-        cancel_order(track)
+        api_client.cancel_order(track)

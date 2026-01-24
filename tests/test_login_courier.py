@@ -1,7 +1,7 @@
 import pytest
 import allure
-from constants import BASE_URL, ENDPOINTS
-from helpers import generate_random_string, login_courier
+from helpers import DataGenerator, api_client
+
 
 @allure.feature("Авторизация курьера")
 class TestLoginCourier:
@@ -11,7 +11,7 @@ class TestLoginCourier:
         courier_data, courier_id = create_and_delete_courier
         
         with allure.step("Авторизуем курьера с валидными данными"):
-            response = login_courier(courier_data["login"], courier_data["password"])
+            response = api_client.login_courier(courier_data["login"], courier_data["password"])
         
         assert response.status_code == 200
         assert "id" in response.json()
@@ -22,7 +22,7 @@ class TestLoginCourier:
         courier_data, courier_id = create_and_delete_courier
         
         with allure.step("Авторизуем курьера с неправильным паролем"):
-            response = login_courier(courier_data["login"], "wrong_password")
+            response = api_client.login_courier(courier_data["login"], "wrong_password")
         
         assert response.status_code == 404
         assert response.json()["message"] == "Учетная запись не найдена"
@@ -32,7 +32,7 @@ class TestLoginCourier:
         courier_data, courier_id = create_and_delete_courier
         
         with allure.step("Авторизуем курьера с неправильным логином"):
-            response = login_courier("wrong_login", courier_data["password"])
+            response = api_client.login_courier("wrong_login", courier_data["password"])
         
         assert response.status_code == 404
         assert response.json()["message"] == "Учетная запись не найдена"
@@ -40,7 +40,7 @@ class TestLoginCourier:
     @allure.title("Авторизация без обязательного поля login")
     def test_login_courier_without_login_returns_error(self):
         with allure.step("Отправляем запрос без поля login"):
-            response = login_courier("", "any_password")
+            response = api_client.login_courier("", "any_password")
         
         assert response.status_code == 400
         assert response.json()["message"] == "Недостаточно данных для входа"
@@ -48,7 +48,7 @@ class TestLoginCourier:
     @allure.title("Авторизация без обязательного поля password")
     def test_login_courier_without_password_returns_error(self):
         with allure.step("Отправляем запрос без поля password"):
-            response = login_courier("any_login", "")
+            response = api_client.login_courier("any_login", "")
         
         assert response.status_code == 400
         assert response.json()["message"] == "Недостаточно данных для входа"
@@ -56,8 +56,8 @@ class TestLoginCourier:
     @allure.title("Авторизация под несуществующим пользователем")
     def test_login_courier_with_nonexistent_credentials_returns_error(self):
         with allure.step("Авторизуемся под несуществующим пользователем"):
-            response = login_courier(
-                "nonexistent_" + generate_random_string(10),
+            response = api_client.login_courier(
+                "nonexistent_" + DataGenerator.generate_random_string(10),
                 "any_password"
             )
         

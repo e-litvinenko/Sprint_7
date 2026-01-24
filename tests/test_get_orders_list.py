@@ -1,7 +1,6 @@
 import pytest
 import allure
-from helpers import get_orders_list
-from conftest import create_and_delete_courier
+from helpers import api_client
 
 
 class TestGetOrdersList:
@@ -9,7 +8,7 @@ class TestGetOrdersList:
     @allure.title("Базовый запрос возвращает список заказов")
     def test_get_orders_base(self):
         with allure.step("Отправка GET запроса на получение списка заказов"):
-            response = get_orders_list()
+            response = api_client.get_orders_list()
         
         with allure.step("Проверка кода ответа"):
             assert response.status_code == 200
@@ -24,7 +23,7 @@ class TestGetOrdersList:
         courier_data, courier_id = create_and_delete_courier
         
         with allure.step(f"Запрос заказов для курьера ID {courier_id}"):
-            response = get_orders_list(courier_id=courier_id)
+            response = api_client.get_orders_list(courier_id=courier_id)
         
         with allure.step("Проверка ответа"):
             assert response.status_code == 200
@@ -37,7 +36,7 @@ class TestGetOrdersList:
         courier_data, courier_id = create_and_delete_courier
         
         with allure.step(f"Запрос заказов для курьера ID {courier_id} на станциях 1,2"):
-            response = get_orders_list(
+            response = api_client.get_orders_list(
                 courier_id=courier_id,
                 nearest_station=["1", "2"]
             )
@@ -51,7 +50,7 @@ class TestGetOrdersList:
     @allure.title("Получение 10 заказов")
     def test_get_10_orders(self):
         with allure.step("Запрос 10 заказов (limit=10, page=0)"):
-            response = get_orders_list(limit=10, page=0)
+            response = api_client.get_orders_list(limit=10, page=0)
         
         with allure.step("Проверка ответа"):
             assert response.status_code == 200
@@ -63,7 +62,7 @@ class TestGetOrdersList:
     @allure.title("Получение 10 заказов возле метро 'Калужская' (110)")
     def test_get_10_orders_near_station_110(self):
         with allure.step("Запрос 10 заказов возле станции 110"):
-            response = get_orders_list(
+            response = api_client.get_orders_list(
                 limit=10,
                 page=0,
                 nearest_station=["110"]
